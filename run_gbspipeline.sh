@@ -74,13 +74,14 @@ mkdir -p ${OUTPUT_DIR}/slurm_logs
 
 
 
-trim_job_id=$(sbatch -o "${OUTPUT_DIR}/slurm_logs/gbstrim_%j.out" \
+trim_job_output=$(sbatch -o "${OUTPUT_DIR}/slurm_logs/gbstrim_%j.out" \
             -e "${OUTPUT_DIR}/slurm_logs/gbstrim_%j.err" \
             --mail-user "$user_email" \
             --array=1-${n_files} \
             ${scripts_dir}/gbstrim.sbatch ${INPUT_DIR} ${OUTPUT_DIR})
             
-    
+# Extract the job ID from the output of the first sbatch command
+trim_job_id=$(echo "$trim_job_output" | awk '{print $4}')
 
 mapping_job_id=$(sbatch -o "${OUTPUT_DIR}/slurm_logs/bwa_mapping_%j.out" \
             -e "${OUTPUT_DIR}/slurm_logs/bwa_mapping_%j.err" \
