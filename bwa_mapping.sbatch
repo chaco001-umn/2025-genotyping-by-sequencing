@@ -16,11 +16,12 @@ SAMDIR=/home/remucald/shared/software/samtools1.21/bin/samtools
 
 
 # location of fastq files 
-INPUT_DIR=$1/trimmed_fastqs
-OUTPUT_DIR=$2
+OUTPUT_DIR=$1 # topdir of output
+TRIMMED_FQ_DIR="${OUTPUT_DIR}/trimmed_fastqs"
+
 
 # make list of sample names
-cd $INPUT_DIR
+cd ${TRIMMED_FQ_DIR}
 fq_files=($(find . -maxdepth 1 -type f -name "*.trim.fastq" -printf "%f\n"))
 
 # get sample using slurm array id
@@ -38,7 +39,7 @@ if [ -f "${sample_file/.trim.fastq/.bam}.DONE" ]; then
     exit 0
 fi
 
-bwa mem -t 8 /home/remucald/shared/will7745/reference/canadensis.fasta ${INPUT_DIR}/${sample_file} | \
+bwa mem -t 8 /home/remucald/shared/will7745/reference/canadensis.fasta ${TRIMMED_FQ_DIR}/${sample_file} | \
             ${SAMDIR} view -b -h | \
             ${SAMDIR} sort -o ${sample_file/.trim.fastq/.bam} -O bam -@ 8 -T temp /dev/stdin
             
