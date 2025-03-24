@@ -24,7 +24,7 @@ if [ -f $STACKS_DIR/stacks.DONE ]; then
 fi
 
 # if the previous one ran but didn't complete (ie there is a directory there), then remove it
-if [ -d $STACKS_DIR ];
+if [ -d $STACKS_DIR ]; then
     rm -R $STACKS_DIR
 fi
 
@@ -58,6 +58,7 @@ ${STACKS}/gstacks -I $BAM_DIR \
     -O $STACKS_DIR -t 8
 
 echo "running stacks/populations..."
+mkdir -p $STACKS_DIR/pca
 # run populations to create output for PCA/SNPRelate
 ${STACKS}/populations -P $STACKS_DIR \
     -M $POP_MAP \
@@ -65,6 +66,7 @@ ${STACKS}/populations -P $STACKS_DIR \
     --ordered-export --fstats --write-single-snp --vcf
 
 echo "running stacks/populations in radpainter mode..."
+mkdir -p $STACKS_DIR/radpainter
 # run populations to create output for radpainter
 ${STACKS}/populations -P $STACKS_DIR \
     -M $POP_MAP \

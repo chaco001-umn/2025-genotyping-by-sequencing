@@ -123,6 +123,11 @@ echo $scripts_dir
 
 mkdir -p ${OUTPUT_DIR}/slurm_logs
 
+######
+## CHECK WHETHER SOME STEPS HAVE ALREADY COMPLETED
+######
+
+
 ### check if gbstrim is already done
 run_gbstrim=TRUE
 gbstrim_done_files=($(find ${OUTPUT_DIR}/trimmed_fastqs -maxdepth 1 -type f -name "*.DONE" -printf "%f\n"))
@@ -139,6 +144,15 @@ n_bwa_mapping_done_files="${#bwa_mapping_done_files[@]}"
 if [ "$n_bwa_mapping_done_files" == "$n_files" ]; then
     echo "$n_files .DONE files found in ${OUTPUT_DIR}/bams, skipping mapping..."
     run_bwa_mapping=FALSE
+fi
+
+### check if stacks is done
+run_stacks=TRUE
+stacks_done_file=($(find ${OUTPUT_DIR}/stacks -maxdepth 1 -type f -name "*.DONE" -printf "%f\n"))
+n_stacks_done_file="${#stacks_done_file[@]}"
+if [ "$n_stacks_done_file" == "1" ]; then
+    echo "stacks .DONE file found in ${OUTPUT_DIR}/stacks, skipping stacks calculation..."
+    run_stacks=FALSE
 fi
 
 
@@ -186,20 +200,40 @@ fi
 
 
 # submit calc_bam_stats_and_run_stacks.sbatch with a dependency only if bwa_mapping.sbatch was run
-if [ "$run_bwa_mapping" == "TRUE" ]; then
-
-    stacks_job_id=$(sbatch -o "${OUTPUT_DIR}/slurm_logs/stacks_%j.out" \
-                -e "${OUTPUT_DIR}/slurm_logs/stacks_%j.err" \
-                --mail-user "$user_email" \
-                --dependency=afterok:$mapping_job_id \
-                ${scripts_dir}/calc_bam_stats_and_run_stacks.sbatch ${OUTPUT_DIR} {$POP_MAP})
-    stacks_job_id=$(echo "$stacks_job_id" | awk '{print $4}')
-    echo "stacks job submitted as $stacks_job_id, with dependency on bwa_mapping job"
-else
-    stacks_job_id=$(sbatch -o "${OUTPUT_DIR}/slurm_logs/stacks_%j.out" \
-                -e "${OUTPUT_DIR}/slurm_logs/stacks_%j.err" \
-                --mail-user "$user_email" \
-                ${scripts_dir}/calc_bam_stats_and_run_stacks.sbatch ${OUTPUT_DIR} {$POP_MAP})
-    stacks_job_id=$(echo "$stacks_job_id" | awk '{print $4}')
-    echo "stacks job submitted as $stacks_job_id"
+if [ "$run_stacks" == "TRUE" ]; then
+    if [ "$run_bwa_mapping" == "TRUE" ]; then
+    
+        stacks_job_id=$(sbatch -o "${OUTPUT_DIR}/slurm_logs/stacks_%j.out" \
+                    -e "${OUTPUT_DIR}/slurm_logs/stacks_%j.err" \
+                    --mail-user "$user_email" \
+                    --dependency=afterok:$mapping_job_id \
+                    ${scripts_dir}/calc_bam_stats_and_run_stacks.sbatch ${OUTPUT_DIR} ${POP_MAP})
+        stacks_job_id=$(echo "$stacks_job_id" | awk '{print $4}')
+        echo "stacks job submitted as $stacks_job_id, with dependency on bwa_mapping job"
+    else
+        stacks_job_id=$(sbatch -o "${OUTPUT_DIR}/slurm_logs/stacks_%j.out" \
+                    -e "${OUTPUT_DIR}/slurm_logs/stacks_%j.err" \
+                    --mail-user "$user_email" \
+                    ${scripts_dir}/calc_bam_stats_and_run_stacks.sbatch ${OUTPUT_DIR} ${POP_MAP})
+        stacks_job_id=$(echo "$stacks_job_id" | awk '{print $4}')
+        echo "stacks job submitted as $stacks_job_id"
+    fi
 fi
+
+# submit radpainter.sbatch with a dependency only if calc_bam_stats_and_run_stacks.sbatch was run
+if [ "$run_stacks" == "TRUE" ]; then
+        radpainter_job_id=$(sbatch -o "${OUTPUT_DIR}/slurm_logs/radpainter_%j.out" \
+                    -e "${OUTPUT_DIR}/slurm_logs/radpainter_%j.err" \
+                    --mail-user "$user_email" \
+                    --dependency=afterok:$stacks_job_id \
+                    ${scripts_dir}/radpainter.sbatch ${OUTPUT_DIR})
+        radpainter_job_id=$(echo "$radpainter_job_id" | awk '{print $4}')
+        echo "radpainter job submitted as $radpainter_job_id, with dependency on stacks job"
+    else
+        radpainter_job_id=$(sbatch -o "${OUTPUT_DIR}/slurm_logs/radpainter_%j.out" \
+                    -e "${OUTPUT_DIR}/slurm_logs/radpainter_%j.err" \
+                    --mail-user "$user_email" \
+                    ${scripts_dir}/radpainter.sbatch ${OUTPUT_DIR})
+        radpainter_job_id=$(echo "$radpainter_job_id" | awk '{print $4}')
+        echo "radpainter job submitted as $radpainter_job_id"
+    fi
